@@ -8,6 +8,7 @@ import type { AppMarket } from "@/types";
 import { MarketList } from "./MarketList";
 import { MetricsBar } from "./MetricsBar";
 import { OrderPanel } from "./OrderPanel";
+import { NotificationSettings } from "./NotificationSettings";
 import { ChatPanel } from "@/components/chat/ChatPanel";
 import { LoadingSpinner } from "@/components/ui/LoadingSpinner";
 
@@ -17,6 +18,7 @@ export function DashboardShell({ isAuthenticated }: { isAuthenticated: boolean }
   const { enrichedMarkets, isAnalyzing, requestNotifPermission } = useAnalysis(markets);
   const [focusedMarket, setFocusedMarket] = useState<AppMarket | null>(null);
   const [showOrders, setShowOrders] = useState(false);
+  const [showNotifSettings, setShowNotifSettings] = useState(false);
 
   const handleAnalyze = useCallback((market: AppMarket) => {
     setFocusedMarket(market);
@@ -82,8 +84,8 @@ export function DashboardShell({ isAuthenticated }: { isAuthenticated: boolean }
 
         <div className="flex items-center gap-2">
           <button
-            onClick={requestNotifPermission}
-            title="Enable bet alerts"
+            onClick={() => { requestNotifPermission(); setShowNotifSettings(true); }}
+            title="Alert settings"
             className="p-1.5 rounded-lg text-[#4a4a60] hover:text-[#8888a0] hover:bg-[#1a1a26] transition-colors"
           >
             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -176,6 +178,10 @@ export function DashboardShell({ isAuthenticated }: { isAuthenticated: boolean }
           />
         </div>
       </div>
+
+      {showNotifSettings && (
+        <NotificationSettings onClose={() => setShowNotifSettings(false)} />
+      )}
     </div>
   );
 }

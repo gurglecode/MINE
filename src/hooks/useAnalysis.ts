@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback } from "react";
 import type { AppMarket, MarketAnalysis } from "@/types";
+import { loadPrefs } from "@/components/dashboard/NotificationSettings";
 
 const ALERT_THRESHOLD =
   typeof window !== "undefined"
@@ -47,21 +48,41 @@ export function useAnalysis(markets: AppMarket[]) {
         results.forEach((r) => (map[r.ticker] = r));
         setAnalyses((prev) => ({ ...prev, ...map }));
 
-        // Browser push notifications for new high-confidence opportunities
-        if (notifPermission.current === "granted") {
-          results.forEach((r) => {
-            const prev = prevScores.current[r.ticker] ?? 0;
-            if (r.confidenceScore >= ALERT_THRESHOLD && prev < ALERT_THRESHOLD) {
-              const market = marketsToAnalyze.find((m) => m.ticker === r.ticker);
-              if (market) {
-                new Notification(`Strong Bet: ${market.title.slice(0, 50)}`, {
-                  body: `${r.edgeDirection.toUpperCase()} @ ${Math.round(market.yesPrice * 100)}¢ — ${r.confidenceScore}% confidence, Kelly ${Math.abs(r.kellyFraction * 100).toFixed(1)}%`,
-                  icon: "/favicon.ico",
-                });
-              }
+        // Browser push + email/SMS notifications for new high-confidence opportunities
+        const prefs = loadPrefs();
+        const threshold = prefs.enabled ? prefs.threshold : ALERT_THRESHOLD;
+
+        for (const r of results) {
+          const prev = prevScores.current[r.ticker] ?? 0;
+          const isNew = r.confidenceScore >= threshold && prev < threshold;
+          const market = marketsToAnalyze.find((m) => m.ticker === r.ticker);
+
+          if (isNew && market && r.edgeDirection !== "none") {
+            // Browser notification
+            if (notifPermission.current === "granted") {
+              new Notification(`Strong Bet: ${market.title.slice(0, 50)}`, {
+                body: `${r.edgeDirection.toUpperCase()} @ ${Math.round(market.yesPrice * 100)}¢ — ${r.confidenceScore}% confidence, Kelly ${Math.abs(r.kellyFraction * 100).toFixed(1)}%`,
+                icon: "/favicon.ico",
+              });
             }
-            prevScores.current[r.ticker] = r.confidenceScore;
-          });
+
+            // Server-side email / SMS
+            if (prefs.enabled && (prefs.email || prefs.phone)) {
+              fetch("/api/notify", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  market,
+                  confidenceScore: r.confidenceScore,
+                  kellyFraction: r.kellyFraction,
+                  side: r.edgeDirection,
+                  email: prefs.email || undefined,
+                  phone: prefs.phone || undefined,
+                }),
+              }).catch(() => {});
+            }
+          }
+          prevScores.current[r.ticker] = r.confidenceScore;
         }
       } catch (e) {
         setError(e instanceof Error ? e.message : "Analysis failed");
