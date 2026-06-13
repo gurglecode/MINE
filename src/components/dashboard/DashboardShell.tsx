@@ -11,6 +11,7 @@ import { OrderPanel } from "./OrderPanel";
 import { NotificationSettings } from "./NotificationSettings";
 import { ChatPanel } from "@/components/chat/ChatPanel";
 import { LoadingSpinner } from "@/components/ui/LoadingSpinner";
+import { TradeConfetti, type TradeSuccessData } from "@/components/ui/TradeConfetti";
 
 export function DashboardShell({ isAuthenticated }: { isAuthenticated: boolean }) {
   const router = useRouter();
@@ -19,6 +20,7 @@ export function DashboardShell({ isAuthenticated }: { isAuthenticated: boolean }
   const [focusedMarket, setFocusedMarket] = useState<AppMarket | null>(null);
   const [showOrders, setShowOrders] = useState(false);
   const [showNotifSettings, setShowNotifSettings] = useState(false);
+  const [tradeSuccess, setTradeSuccess] = useState<TradeSuccessData | null>(null);
 
   const handleAnalyze = useCallback((market: AppMarket) => {
     setFocusedMarket(market);
@@ -29,8 +31,6 @@ export function DashboardShell({ isAuthenticated }: { isAuthenticated: boolean }
       const price = side === "yes"
         ? Math.round(market.yesPrice * 100)
         : Math.round(market.noPrice * 100);
-
-      const kellyAbs = Math.abs(market.kellyFraction ?? 0);
 
       const res = await fetch("/api/kalshi/orders", {
         method: "POST",
@@ -48,7 +48,8 @@ export function DashboardShell({ isAuthenticated }: { isAuthenticated: boolean }
         const data = await res.json();
         throw new Error(data.error || "Order failed");
       }
-      void kellyAbs;
+
+      setTradeSuccess({ market, side, price, count: 1 });
     },
     []
   );
@@ -181,6 +182,13 @@ export function DashboardShell({ isAuthenticated }: { isAuthenticated: boolean }
 
       {showNotifSettings && (
         <NotificationSettings onClose={() => setShowNotifSettings(false)} />
+      )}
+
+      {tradeSuccess && (
+        <TradeConfetti
+          trade={tradeSuccess}
+          onDone={() => setTradeSuccess(null)}
+        />
       )}
     </div>
   );
